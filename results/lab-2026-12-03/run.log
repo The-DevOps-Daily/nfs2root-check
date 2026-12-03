@@ -1,0 +1,363 @@
+
+===== setup: host guard on the public NIC first, then the NFS server (12:43:57Z)
+		iifname "eth0" tcp dport { 111, 2049 } drop
+		iifname "eth0" udp dport { 111, 2049 } drop
+active
+client ready
+
+===== 0. server: stock Ubuntu nfs-kernel-server, one export for 192.0.2.10 only (12:44:10Z)
+/srv/share    	192.0.2.10(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
+6.8.0-149-generic
+#149-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:21:10 UTC 2026
+linux-image-6.8.0-149-generic	6.8.0-149.149
+[nfsd]
+
+[statd]
++3 +4 +4.1 +4.2
+
+LISTEN 0      64     0.0.0.0:2049 0.0.0.0:*
+LISTEN 0      64        [::]:2049    [::]:*
+
+===== 1. check.sh on the stock server (12:44:12Z)
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-server:active/enabled
+  threads:        8
+  versions:       +3 +4 +4.1 +4.2
+  NFSv4.1/4.2:    on/on  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        1
+                  /srv/share 192.0.2.10
+  can connect:    any host matching 192.0.2.10 (one match is enough, whatever the export or ro/rw)
+
+Firewall hints
+  nftables: 2 rule(s) mention 2049
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: EXPOSED
+Update and reboot when your distro ships the fix. Until then: firewall tcp/2049 to known clients and narrow the export client lists, or set vers4.1=n and vers4.2=n under [nfsd] in /etc/nfs.conf and restart the NFS server, or stop nfsd if you do not need it.
+exit=1
+
+===== 2. probe from the internet side (this machine) to the public address (12:44:13Z)
+tcp/2049 on SERVER_PUBLIC: closed or filtered (no connection within 5 s)
+RESULT: NOT REACHABLE from here. Probe again from every network that should not reach it.
+exit=0
+
+===== 3. probe from the client in the same VPC to the private address (12:44:18Z)
+tcp/2049 on SERVER_PRIV: open
+  NFSv3 NULL call: program 100003 version 3 ready and waiting
+  NFSv4 NULL call: program 100003 version 4 ready and waiting
+  (minor versions 4.1/4.2 are negotiated per session; run check.sh on the server to see them)
+RESULT: OPEN. Anything that can reach this port can reach the vulnerable code until the kernel is fixed.
+exit=1
+
+===== 4a. client that matches NO export mounts with vers=4.2; server traces what it processed (12:44:20Z)
+mount.nfs: access denied by server while mounting SERVER_PRIV:/srv/share
+mount exit 32
+svc_authenticate: xid=0x0f287c9a server=SERVER_PRIV:2049 client=CLIENT_PRIV:814 auth_res=SVC_DENIED auth_stat=BADCRED
+svc_authenticate: xid=0x10287c9a server=SERVER_PRIV:2049 client=CLIENT_PRIV:919 auth_res=SVC_DENIED auth_stat=BADCRED
+
+===== 4b. client added to a different, read-only export; it asks for /srv/share, which it may not mount (12:44:22Z)
+/srv/share    	192.0.2.10(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
+/srv/other    	CLIENT_PRIV(sync,wdelay,hide,no_subtree_check,sec=sys,ro,secure,root_squash,no_all_squash)
+mount.nfs: mounting SERVER_PRIV:/srv/share failed, reason given by server: No such file or directory
+mount exit 32
+nfsd_compound: xid=0x7a525772 opcnt=1 tag=
+nfsd_clid_fresh: addr=CLIENT_PRIV:786 name='Linux NFSv4.2 nfs2root-client' verifier=0x18edbe974e1552e0 flavor=sys client=6b11639c:de995aea
+nfsd_compound_status: op=1/1 OP_EXCHANGE_ID status=0
+nfsd_compound: xid=0x7b525772 opcnt=1 tag=
+nfsd_clid_fresh: addr=CLIENT_PRIV:786 name='Linux NFSv4.2 nfs2root-client' verifier=0x18edbe974e1552e0 flavor=sys client=6b11639c:de995aeb
+nfsd_compound_status: op=1/1 OP_EXCHANGE_ID status=0
+nfsd_compound: xid=0x7c525772 opcnt=1 tag=
+nfsd_clid_confirmed: client 6b11639c:de995aeb
+nfsd_compound_status: op=1/1 OP_CREATE_SESSION status=0
+nfsd_compound: xid=0x7d525772 opcnt=2 tag=
+nfsd_compound_status: op=1/2 OP_SEQUENCE status=0
+nfsd_compound_status: op=2/2 OP_RECLAIM_COMPLETE status=0
+nfsd_compound: xid=0x7e525772 opcnt=3 tag=
+nfsd_compound_status: op=1/3 OP_SEQUENCE status=0
+nfsd_compound_status: op=2/3 OP_PUTROOTFH status=0
+nfsd_compound_status: op=3/3 OP_SECINFO_NO_NAME status=0
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-server:active/enabled
+  threads:        8
+  versions:       +3 +4 +4.1 +4.2
+  NFSv4.1/4.2:    on/on  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        2
+                  /srv/other CLIENT_PRIV
+                  /srv/share 192.0.2.10
+  can connect:    any host matching CLIENT_PRIV 192.0.2.10 (one match is enough, whatever the export or ro/rw)
+
+Firewall hints
+  nftables: 2 rule(s) mention 2049
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: EXPOSED
+Update and reboot when your distro ships the fix. Until then: firewall tcp/2049 to known clients and narrow the export client lists, or set vers4.1=n and vers4.2=n under [nfsd] in /etc/nfs.conf and restart the NFS server, or stop nfsd if you do not need it.
+exit=1
+
+===== 5. mitigation A: vers4.1=n and vers4.2=n in /etc/nfs.conf (12:44:27Z)
+[nfsd]
+vers4.1=n
+vers4.2=n
+
+[statd]
++3 +4 -4.1 -4.2
+
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-kernel-server:active/alias
+  threads:        8
+  versions:       +3 +4 -4.1 -4.2
+  NFSv4.1/4.2:    off/off  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        2
+                  /srv/other CLIENT_PRIV
+                  /srv/share 192.0.2.10
+  can connect:    any host matching CLIENT_PRIV 192.0.2.10 (one match is enough, whatever the export or ro/rw)
+
+Firewall hints
+  nftables: 2 rule(s) mention 2049
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: MITIGATED
+Keep the mitigation until a fixed kernel is running, then undo it.
+exit=2
+
+===== 5a. vers=4.2 and vers=4.1 from the same client (12:44:31Z)
+mount.nfs: Protocol not supported for SERVER_PRIV:/srv/share on /mnt/t
+mount exit 32
+mount.nfs: Protocol not supported for SERVER_PRIV:/srv/share on /mnt/t
+mount exit 32
+
+===== 5b. mount the export the client is allowed (/srv/other) with no vers= option (12:44:33Z)
+vers=4.0
+listing works
+nfsd_compound: xid=0x4bbdd9c7 opcnt=1 tag=
+nfsd_clid_fresh: addr=CLIENT_PRIV:865 name='Linux NFSv4.0 nfs2root-client/SERVER_PRIV' verifier=0x18edbe974e1552e0 flavor=sys client=6b11642c:de995aec
+nfsd_compound_status: op=1/1 OP_SETCLIENTID status=0
+nfsd_compound: xid=0x4cbdd9c7 opcnt=1 tag=
+nfsd_clid_confirmed: client 6b11642c:de995aec
+nfsd_compound_status: op=1/1 OP_SETCLIENTID_CONFIRM status=0
+nfsd_compound: xid=0x4dbdd9c7 opcnt=1 tag=
+nfsd_compound_status: op=1/1 OP_SETCLIENTID status=0
+nfsd_compound: xid=0x4ebdd9c7 opcnt=1 tag=
+nfsd_compound_status: op=1/1 OP_SETCLIENTID_CONFIRM status=0
+nfsd_compound: xid=0x4fbdd9c7 opcnt=2 tag=
+nfsd_compound_status: op=1/2 OP_PUTROOTFH status=0
+
+===== 5c. reboot the server: does the setting survive? (12:44:36Z)
+2026-12-03 12:44:41
+active
++3 +4 -4.1 -4.2
+
+
+===== 6. mitigation B: undo A, firewall tcp/2049 to 192.0.2.10 only (nftables) (12:44:59Z)
++3 +4 +4.1 +4.2
+
+table inet nfs2root {
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		ip saddr 192.0.2.10 tcp dport 2049 accept
+		tcp dport 2049 drop
+		udp dport 2049 drop
+	}
+}
+mount exit 124
+tcp/2049 on SERVER_PRIV: closed or filtered (no connection within 5 s)
+RESULT: NOT REACHABLE from here. Probe again from every network that should not reach it.
+exit=0
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-server:active/enabled
+  threads:        8
+  versions:       +3 +4 +4.1 +4.2
+  NFSv4.1/4.2:    on/on  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        2
+                  /srv/other CLIENT_PRIV
+                  /srv/share 192.0.2.10
+  can connect:    any host matching CLIENT_PRIV 192.0.2.10 (one match is enough, whatever the export or ro/rw)
+
+Firewall hints
+  nftables: 3 rule(s) mention 2049
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: EXPOSED
+Update and reboot when your distro ships the fix. Until then: firewall tcp/2049 to known clients and narrow the export client lists, or set vers4.1=n and vers4.2=n under [nfsd] in /etc/nfs.conf and restart the NFS server, or stop nfsd if you do not need it.
+exit=1
+
+===== 7. mitigation C: stop the NFS server (12:45:52Z)
+inactive
+0
+0
+1
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-kernel-server:inactive/alias
+  threads:        0
+  versions:       +3 +4 +4.1 +4.2
+  NFSv4.1/4.2:    on/on  (the bug needs a v4.1+ session)
+  tcp/2049 on:    nothing listening
+  exports:        none
+
+Firewall hints
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: NOT-SERVING
+nfsd is not serving, so the bug is not reachable here. Take the kernel update when it ships anyway.
+exit=0
+tcp/2049 on SERVER_PRIV: closed or filtered (no connection within 5 s)
+RESULT: NOT REACHABLE from here. Probe again from every network that should not reach it.
+exit=0
+
+===== 8. Debian 13 client: kernel check (12:45:56Z)
+6.12.117+deb13-amd64
+#1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12)
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             debian 13
+  running:        6.12.117+deb13-amd64 (build 6.12.117-1)
+  status:         fixed
+  fixed in:       6.12.117-1 (security-tracker.debian.org (trixie))
+
+NFS server
+  nfsd module:    no
+  service:        none
+  threads:        n/a
+  versions:       n/a
+  NFSv4.1/4.2:    unknown/unknown  (the bug needs a v4.1+ session)
+  tcp/2049 on:    nothing listening
+  exports:        none
+
+Firewall hints
+  no host firewall rule for 2049 found (a cloud or network firewall may still filter it)
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: PATCHED
+Nothing to do for CVE-2026-99362.
+exit=0
+
+===== 9. AlmaLinux 9: kernel check before the update (12:45:57Z)
+5.14.0-741.22.1.el9_9.x86_64
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             almalinux 9.9
+  running:        5.14.0-741.22.1.el9_9.x86_64 (build 5.14.0-741.22.1.el9_9)
+  status:         vulnerable
+  fixed in:       5.14.0-741.29.1.el9_9 (RHSA-2026:105696)
+
+NFS server
+  nfsd module:    no
+  service:        none
+  threads:        n/a
+  versions:       n/a
+  NFSv4.1/4.2:    unknown/unknown  (the bug needs a v4.1+ session)
+  tcp/2049 on:    nothing listening
+  exports:        none
+
+Firewall hints
+  no host firewall rule for 2049 found (a cloud or network firewall may still filter it)
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+note: almalinux rebuilds RHEL kernels; the fixed build above is Red Hat's NVR. AlmaLinux shipped the same NVRs; confirm with your vendor's errata.
+VERDICT: NOT-SERVING
+nfsd is not serving, so the bug is not reachable here. Take the kernel update when it ships anyway.
+exit=0
+
+===== 9a. dnf update kernel (not rebooted yet) (12:45:58Z)
+kernel-5.14.0-741.22.1.el9_9.x86_64
+kernel-5.14.0-741.29.1.el9_9.x86_64
+  status:         vulnerable
+  installed:      a fixed kernel is installed, not running
+note: almalinux rebuilds RHEL kernels; the fixed build above is Red Hat's NVR. AlmaLinux shipped the same NVRs; confirm with your vendor's errata.
+note: a fixed kernel is installed but not running: reboot to finish the update
+VERDICT: NOT-SERVING
+exit=0
+
+===== 9b. reboot into the new kernel (12:48:13Z)
+2026-12-03 12:48:22
+5.14.0-741.29.1.el9_9.x86_64
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             almalinux 9.9
+  running:        5.14.0-741.29.1.el9_9.x86_64 (build 5.14.0-741.29.1.el9_9)
+  status:         fixed
+  fixed in:       5.14.0-741.29.1.el9_9 (RHSA-2026:105696)
+
+NFS server
+  nfsd module:    no
+  service:        none
+  threads:        n/a
+  versions:       n/a
+  NFSv4.1/4.2:    unknown/unknown  (the bug needs a v4.1+ session)
+  tcp/2049 on:    nothing listening
+  exports:        none
+
+Firewall hints
+  no host firewall rule for 2049 found (a cloud or network firewall may still filter it)
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+note: almalinux rebuilds RHEL kernels; the fixed build above is Red Hat's NVR. AlmaLinux shipped the same NVRs; confirm with your vendor's errata.
+VERDICT: PATCHED
+Nothing to do for CVE-2026-99362.
+exit=0

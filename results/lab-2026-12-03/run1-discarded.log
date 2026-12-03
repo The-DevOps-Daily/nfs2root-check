@@ -1,0 +1,103 @@
+
+===== 0. server: stock Ubuntu nfs-kernel-server, one export for 192.0.2.10 only (12:36:04Z)
+/srv/share    	192.0.2.10(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
+6.8.0-149-generic
+#149-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:21:10 UTC 2026
+linux-image-6.8.0-149-generic	6.8.0-149.149
+[nfsd]
+[statd]
++3 +4 +4.1 +4.2
+
+LISTEN 0      64     0.0.0.0:2049 0.0.0.0:*
+LISTEN 0      64        [::]:2049    [::]:*
+
+===== 1. check.sh on the stock server (12:36:06Z)
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-kernel-server:active/alias
+  threads:        8
+  versions:       +3 +4 +4.1 +4.2
+  NFSv4.1/4.2:    on/on  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        1 (export rules do not stop this bug: the session is set up before any export check)
+                  /srv/share 192.0.2.10
+
+Firewall hints
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: EXPOSED
+Update and reboot when your distro ships the fix. Until then: firewall tcp/2049 to known clients, or set vers4.1=n and vers4.2=n under [nfsd] in /etc/nfs.conf and restart the NFS server, or stop nfsd if you do not need it.
+exit=1
+
+===== 2. probe from the internet side (this machine) to the public address: cloud firewall (12:36:07Z)
+tcp/2049 on SERVER_PUBLIC: open
+  NFSv3 NULL call: program 100003 version 3 ready and waiting
+  NFSv4 NULL call: program 100003 version 4 ready and waiting
+  (minor versions 4.1/4.2 are negotiated per session; run check.sh on the server to see them)
+RESULT: OPEN. Anything that can reach this port can reach the vulnerable code until the kernel is fixed.
+exit=1
+
+===== 3. probe from the client in the same VPC to the private address (12:36:08Z)
+tcp/2049 on SERVER_PRIV: open
+  NFSv3 NULL call: program 100003 version 3 ready and waiting
+  NFSv4 NULL call: program 100003 version 4 ready and waiting
+  (minor versions 4.1/4.2 are negotiated per session; run check.sh on the server to see them)
+RESULT: OPEN. Anything that can reach this port can reach the vulnerable code until the kernel is fixed.
+exit=1
+
+===== 4. client NOT in /etc/exports mounts with vers=4.2; server traces what it accepted (12:36:21Z)
+mount.nfs: access denied by server while mounting SERVER_PRIV:/srv/share
+mount exit 32
+clients with state:
+
+===== 5. mitigation A: vers4.1=n and vers4.2=n in /etc/nfs.conf (12:36:25Z)
+[nfsd]
+vers4.1=n
+vers4.2=n
+
+[statd]
++3 +4 -4.1 -4.2
+
+nfs2root-check for CVE-2026-99362 (fix data as of 2026-12-03)
+
+Kernel
+  os:             ubuntu 24.04
+  running:        6.8.0-149-generic (build 6.8.0-149.149)
+  status:         no-fix-published
+  tracker:        ubuntu.com/security/CVE-2026-99362 (status "needed")
+  detail:         no fixed Ubuntu kernel on 2026-12-03; the changelog of the running kernel does not list CVE-2026-99362
+
+NFS server
+  nfsd module:    yes
+  service:        nfs-server:active/enabled
+  threads:        8
+  versions:       +3 +4 -4.1 -4.2
+  NFSv4.1/4.2:    off/off  (the bug needs a v4.1+ session)
+  tcp/2049 on:    0.0.0.0 [::]
+  portlist:       tcp 2049 tcp 2049 
+  exports:        1 (export rules do not stop this bug: the session is set up before any export check)
+                  /srv/share 192.0.2.10
+
+Firewall hints
+  ufw: inactive
+  From another host, ./probe.sh <this-host> tells you whether tcp/2049 answers.
+
+VERDICT: MITIGATED
+Keep the mitigation until a fixed kernel is running, then undo it.
+exit=2
+
+===== 5a. vers=4.2 and vers=4.1 from the same client (12:36:29Z)
+mount.nfs: access denied by server while mounting SERVER_PRIV:/srv/share
+mount exit 32
+mount.nfs: access denied by server while mounting SERVER_P

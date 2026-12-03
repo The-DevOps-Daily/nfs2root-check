@@ -1,0 +1,282 @@
+{
+  "taken_at": "2026-12-03T12:31:37+00:00",
+  "cve": "CVE-2026-99362",
+  "upstream": {
+    "published": "2026-11-19T14:22:44.299Z",
+    "updated": "2026-11-28T22:04:33.832Z",
+    "fixed_in": [
+      "5.10.275",
+      "5.15.226",
+      "6.1.193",
+      "6.6.163",
+      "6.12.117",
+      "6.18.61",
+      "7.3.2",
+      "7.4-rc1"
+    ]
+  },
+  "redhat_mitigation": "Disable the NFS server service if NFS sharing is not required on the system, restrict network access to port 2049 to trusted networks, or disable the NFSv4.1 and NFSv4.2 protocol versions on the NFS server. The vulnerable code path is reachable only through NFSv4.1 and NFSv4.2 sessions, so systems that do not offer these protocol versions are not exposed to this flaw.\nIf the NFS server is not required, stop and disable the service:\n```bash\nsystemctl stop nfs-server\nsystemctl disable nfs-server\n```\nIf the NFS server must remain operational, restrict access to trusted hosts using firewalld:\n```bash\nfirewall-cmd --permanent --remove-service=nfs\nfirewall-cmd --permanent --add-rich-rule='rule family=\"ipv4\" source address=\"<trusted_ip_or_subnet>\" service name=\"nfs\" accept'\nfirewall-cmd --reload\n```\nIf the NFS server must remain operational for NFSv3 and NFSv4.0 clients, disable the affected protocol versions. On Red Hat Enterprise Linux 7 and later, set the following in /etc/nfs.conf:\n```bash\n[nfsd]\nvers4.1=n\nvers4.2=n\n```\nThen restart the NFS server:\n```bash\nsystemctl restart nfs-server\n```\nVerify that the versions are disabled (4.1 and 4.2 should be listed with a leading minus sign):\n```bash\ncat /proc/fs/nfsd/versions\n```\nCaveats:\nDisabling `nfs-server` prevents the host from sharing files over the network. Restricting access via firewalld blocks any client outside the designated IP address or subnet from mounting or interacting with NFS exports. Disabling NFSv4.1 and NFSv4.2 prevents clients from using features introduced in those versions, including sessions, pNFS, and NFSv4.2 features such as server-side copy; clients fall back to NFSv4.0 or NFSv3 where supported.\nWarning:\nStopping or restarting `nfs-server` terminates active NFS sessions and interrupts active client operations. Executing `firewall-cmd --reload` activates firewall changes immediately, which will sever connections from clients not explicitly permitted. Disabling NFSv4.1 and NFSv4.2 is a temporary measure; apply the updated kernel packages for the affected release when available and re-enable the protocol versions as needed.",
+  "rows": [
+    {
+      "distro": "Ubuntu",
+      "release": "16.04",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "needed",
+      "source": "status \"needed\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Ubuntu",
+      "release": "18.04",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "needed",
+      "source": "status \"needed\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Ubuntu",
+      "release": "20.04",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "needed",
+      "source": "status \"needed\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Ubuntu",
+      "release": "22.04",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "needed",
+      "source": "status \"needed\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Ubuntu",
+      "release": "24.04",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "needed",
+      "source": "status \"needed\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Ubuntu",
+      "release": "26.04",
+      "fixed": "7.0.0-45.45",
+      "date": null,
+      "lag_days": null,
+      "status": "pending",
+      "source": "status \"pending\"",
+      "url": "https://ubuntu.com/security/cves/CVE-2026-99362.json"
+    },
+    {
+      "distro": "Debian",
+      "release": "12 (linux)",
+      "fixed": "6.1.192-3",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "DLA-4942-1",
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-99362"
+    },
+    {
+      "distro": "Debian",
+      "release": "13 (linux)",
+      "fixed": "6.12.117-1",
+      "date": "2026-11-13",
+      "lag_days": -6,
+      "status": "fixed",
+      "source": "debian-security first seen (snapshot.debian.org); its DSA does not name the CVE",
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-99362"
+    },
+    {
+      "distro": "Debian",
+      "release": "12 (linux-6.12)",
+      "fixed": "6.12.117-1~deb12u1",
+      "date": "2026-11-21",
+      "lag_days": 2,
+      "status": "fixed",
+      "source": "DLA-4927-1",
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-99362"
+    },
+    {
+      "distro": "RHEL",
+      "release": "10",
+      "fixed": "6.12.0-264.22.1.el10_3",
+      "date": "2026-12-01",
+      "lag_days": 12,
+      "status": "fixed",
+      "source": "RHSA-2026:105695",
+      "url": "https://access.redhat.com/hydra/rest/securitydata/cve/CVE-2026-99362.json"
+    },
+    {
+      "distro": "RHEL",
+      "release": "7 ELS",
+      "fixed": "3.10.0-1160.172.1.el7",
+      "date": "2026-12-02",
+      "lag_days": 13,
+      "status": "fixed",
+      "source": "RHSA-2026:107000",
+      "url": "https://access.redhat.com/hydra/rest/securitydata/cve/CVE-2026-99362.json"
+    },
+    {
+      "distro": "RHEL",
+      "release": "8",
+      "fixed": "4.18.0-553.190.1.el8_10",
+      "date": "2026-11-26",
+      "lag_days": 7,
+      "status": "fixed",
+      "source": "RHSA-2026:103817",
+      "url": "https://access.redhat.com/hydra/rest/securitydata/cve/CVE-2026-99362.json"
+    },
+    {
+      "distro": "RHEL",
+      "release": "9",
+      "fixed": "5.14.0-741.29.1.el9_9",
+      "date": "2026-12-02",
+      "lag_days": 13,
+      "status": "fixed",
+      "source": "RHSA-2026:105696",
+      "url": "https://access.redhat.com/hydra/rest/securitydata/cve/CVE-2026-99362.json"
+    },
+    {
+      "distro": "AlmaLinux",
+      "release": "8",
+      "fixed": "4.18.0-553.190.1.el8_10",
+      "date": "2026-11-26",
+      "lag_days": 7,
+      "status": "fixed",
+      "source": "ALSA-2026:103817",
+      "url": "https://errata.almalinux.org/8/ALSA-2026-103817.html"
+    },
+    {
+      "distro": "AlmaLinux",
+      "release": "9",
+      "fixed": "5.14.0-741.29.1.el9_9",
+      "date": "2026-12-01",
+      "lag_days": 12,
+      "status": "fixed",
+      "source": "ALSA-2026:105696",
+      "url": "https://errata.almalinux.org/9/ALSA-2026-105696.html"
+    },
+    {
+      "distro": "AlmaLinux",
+      "release": "10",
+      "fixed": "6.12.0-264.22.1.el10_3",
+      "date": "2026-12-01",
+      "lag_days": 12,
+      "status": "fixed",
+      "source": "ALSA-2026:105695",
+      "url": "https://errata.almalinux.org/10/ALSA-2026-105695.html"
+    },
+    {
+      "distro": "SUSE",
+      "release": "SLES 15 SP7",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "in progress",
+      "source": "\"In progress\" (overall: Pending)",
+      "url": "https://www.suse.com/security/cve/CVE-2026-99362.html"
+    },
+    {
+      "distro": "SUSE",
+      "release": "SLES 16.0",
+      "fixed": "-",
+      "date": null,
+      "lag_days": null,
+      "status": "in progress",
+      "source": "\"In progress\" (overall: Pending)",
+      "url": "https://www.suse.com/security/cve/CVE-2026-99362.html"
+    },
+    {
+      "distro": "openSUSE",
+      "release": "Tumbleweed",
+      "fixed": "7.3.6-2.1",
+      "date": null,
+      "lag_days": null,
+      "status": "fixed-undated",
+      "source": "released (tracker shows no date)",
+      "url": "https://www.suse.com/security/cve/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2 Core kernel",
+      "fixed": "4.14.355-287.771.amzn2",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2-2026-4166",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2 Kernel-5.10 Extra kernel",
+      "fixed": "5.10.273-275.1137.amzn2",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2KERNEL-5.10-2026-140",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2 Kernel-5.15 Extra kernel",
+      "fixed": "5.15.224-160.267.amzn2",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2KERNEL-5.15-2026-123",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2 Kernel-5.4 Extra kernel",
+      "fixed": "5.4.302-229.521.amzn2",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2KERNEL-5.4-2026-139",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2023 kernel",
+      "fixed": "6.1.190-237.446.amzn2023",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2023-2026-3540",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2023 kernel6.12",
+      "fixed": "6.12.115-140.213.amzn2023",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2023-2026-3539",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    },
+    {
+      "distro": "Amazon Linux",
+      "release": "2023 kernel6.18",
+      "fixed": "6.18.62-127.179.amzn2023",
+      "date": "2026-11-27",
+      "lag_days": 8,
+      "status": "fixed",
+      "source": "ALAS2023-2026-3538",
+      "url": "https://explore.alas.aws.amazon.com/CVE-2026-99362.html"
+    }
+  ],
+  "errors": []
+}
