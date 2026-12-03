@@ -1,0 +1,17 @@
+First version of check.sh (before commit 1), run as a normal user on a Raspberry Pi OS host, 2026-12-03.
+Raspberry Pi OS reports ID=debian, VERSION_ID=12. Its kernel package version has an epoch, so the
+dpkg comparison put it above Debian 12's fixed 6.1.192-3. Upstream 6.12.115 does not have the fix.
+
+Kernel
+  os:             debian 12
+  running:        6.12.115+rpt-rpi-v8 (build 1:6.12.115-1+rpt1)
+  status:         fixed
+  fixed in:       6.1.192-3 (DLA-4942-1)
+
+After the fix (current check.sh), same host:
+
+  running:        6.12.115+rpt-rpi-v8 (build 1:6.12.115-1+rpt1)
+  status:         vulnerable
+  fixed in:       6.12.117 (upstream stable (CVE record))
+note: running kernel (6.12.115+rpt-rpi-v8, build 1:6.12.115-1+rpt1) is not a Debian archive build we recognise; comparing the upstream version instead
+VERDICT: NOT-SERVING

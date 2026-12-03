@@ -13,6 +13,7 @@ import html
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 
 CVE = "CVE-2026-99362"
@@ -67,13 +68,23 @@ def ubuntu():
             rel = want.get(s["release_codename"])
             if not rel:
                 continue
-            if s["status"] == "released":
-                notice = next((n for n in d.get("notices", []) if rel in json.dumps(n)), None)
-                row("Ubuntu", rel, s["description"], notice and notice.get("published"),
-                    notice and notice.get("id"), url)
+            st = s["status"]
+            if st == "released":
+                # Match a notice only when it names this release and the fixed version.
+                ver = s.get("description") or ""
+                notice = next((n for n in d.get("notices", [])
+                               if ver and ver in json.dumps(n) and s["release_codename"] in json.dumps(n)), None)
+                if notice:
+                    row("Ubuntu", rel, ver, (notice.get("published") or "")[:10] or None, notice.get("id"), url)
+                else:
+                    row("Ubuntu", rel, ver, None, "released; no matching notice found, date unknown", url,
+                        status="fixed-undated")
+            elif st == "DNE":
+                continue
             else:
-                row("Ubuntu", rel, s.get("description") or "-", None, f'status "{s["status"]}"',
-                    url, status=s["status"])
+                state = {"needed": "open", "pending": "open", "deferred": "open", "needs-triage": "open",
+                         "not-affected": "not-affected", "ignored": "ignored"}.get(st, "unknown")
+                row("Ubuntu", rel, s.get("description") or "-", None, f'status "{st}"', url, status=state)
 
 
 def debian():
@@ -83,16 +94,25 @@ def debian():
     # "<package> source <suite> <version> [DLA-NNNN-1]"
     fixed = re.findall(r"(linux(?:-6\.12)?) source (\w+) (\S+)(?: (DLA-\d+-1|DSA-\d+-1))?", t)
     snap = "https://snapshot.debian.org/mr/package/{}/{}/srcfiles?fileinfo=1"
-    lts = get("https://lists.debian.org/debian-lts-announce/2026/11/threads.html")
+    lts_pages = {}
+    for month in ("2026/11", "2026/12"):
+        try:
+            lts_pages[month] = get(f"https://lists.debian.org/debian-lts-announce/{month}/threads.html")
+        except Exception:
+            pass
     for pkg, suite, v, adv in fixed:
         rel = {"trixie": "13", "bookworm": "12"}.get(suite)
         if not rel:
             continue
         date, source = None, adv or None
         if adv.startswith("DLA"):
-            link = re.search(rf'href="(msg\d+\.html)">\[SECURITY\] \[DLA {adv[4:-2]}-1\]', lts)
+            link = month = None
+            for month, page in lts_pages.items():
+                link = re.search(rf'href="(msg\d+\.html)">\[SECURITY\] \[DLA {adv[4:-2]}-1\]', page)
+                if link:
+                    break
             if link:
-                mail = get("https://lists.debian.org/debian-lts-announce/2026/11/" + link.group(1))
+                mail = get(f"https://lists.debian.org/debian-lts-announce/{month}/" + link.group(1))
                 d = re.search(r"X-Date: \w+, (\d+ \w+ \d{4})", mail)
                 date = dt.datetime.strptime(d.group(1), "%d %b %Y").date().isoformat()
         else:
@@ -103,27 +123,28 @@ def debian():
                           if x["archive_name"] == "debian-security")
             if seen:
                 date = dt.datetime.strptime(seen[0], "%Y%m%dT%H%M%SZ").date().isoformat()
-                source = "debian-security first seen (snapshot.debian.org); its DSA does not name the CVE"
+                source = "first seen in debian-security (snapshot.debian.org)"
         row("Debian", f"{rel} ({pkg})", v, date, source, url)
 
 
 def redhat():
     url = f"https://access.redhat.com/hydra/rest/securitydata/cve/{CVE}.json"
     d = json.loads(get(url))
-    main = {"Red Hat Enterprise Linux 8": "8", "Red Hat Enterprise Linux 9": "9",
-            "Red Hat Enterprise Linux 10": "10",
-            "Red Hat Enterprise Linux 7 Extended Lifecycle Support": "7 ELS"}
-    seen = set()
+    seen, dates = set(), {}
     for r in d.get("affected_release", []):
-        rel = main.get(r["product_name"])
-        if not rel or rel in seen or not r["package"].startswith("kernel-0:"):
+        prod = r["product_name"]
+        if not prod.startswith("Red Hat Enterprise Linux") or not r["package"].startswith("kernel-0:"):
+            continue
+        rel = prod.replace("Red Hat Enterprise Linux ", "")
+        if rel in seen:
             continue
         seen.add(rel)
         adv = r["advisory"]
-        csaf = json.loads(get("https://security.access.redhat.com/data/csaf/v2/advisories/"
-                              f"{adv[5:9]}/{adv.lower().replace(':', '_')}.json"))
-        date = csaf["document"]["tracking"]["initial_release_date"]
-        row("RHEL", rel, r["package"].split(":", 1)[1], date[:10], adv, url)
+        if adv not in dates:
+            csaf = json.loads(get("https://security.access.redhat.com/data/csaf/v2/advisories/"
+                                  f"{adv[5:9]}/{adv.lower().replace(':', '_')}.json"))
+            dates[adv] = csaf["document"]["tracking"]["initial_release_date"][:10]
+        row("RHEL", rel, r["package"].split(":", 1)[1], dates[adv], adv, url)
     return d.get("mitigation", {}).get("value", "")
 
 
@@ -132,8 +153,10 @@ def alma():
         url = f"https://errata.almalinux.org/{rel}/ALSA-2026-{adv}.html"
         try:
             t = text(get(url))
-        except Exception as e:  # not published yet
-            row("AlmaLinux", rel, "-", None, f"ALSA-2026:{adv} not found ({e})", url, status="open")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            row("AlmaLinux", rel, "-", None, f"ALSA-2026:{adv} not published (404)", url, status="open")
             continue
         if CVE not in t:
             row("AlmaLinux", rel, "-", None, f"ALSA-2026:{adv} does not list {CVE}", url, status="open")
@@ -152,7 +175,8 @@ def suse():
         st = re.search(re.escape(product) + r" kernel-default (Released|In progress|Affected|Not affected)", t)
         status = st.group(1) if st else "unknown"
         if status == "Released":
-            row("SUSE", rel, "see tracker", None, "Released", url)
+            row("SUSE", rel, "see tracker", None, "Released (build and date not parsed)", url,
+                status="fixed-undated")
         else:
             row("SUSE", rel, "-", None, f'"{status}" (overall: {state.group(1) if state else "?"})', url,
                 status=status.lower())
@@ -184,12 +208,16 @@ def main():
     except Exception as e:
         errors.append(f"cve.org: {e}")
     for fn in (ubuntu, debian, redhat, alma, suse, amazon):
+        before = len(rows)
         try:
             r = fn()
             if fn is redhat and r:
                 snap["redhat_mitigation"] = r
         except Exception as e:
             errors.append(f"{fn.__name__}: {e}")
+            continue
+        if len(rows) == before:
+            errors.append(f"{fn.__name__}: parsed no rows (page layout changed?)")
     snap["rows"], snap["errors"] = rows, errors
     out = out or f"data/trackers-{snap['taken_at'][:10]}.json"
     with open(out, "w") as f:
@@ -199,12 +227,15 @@ def main():
     print("|---|---|---|---|---|---|")
     for r in rows:
         d = r["date"] or "-"
-        if r["status"] == "fixed":
+        st = r["status"]
+        if st == "fixed":
             l = str(r["lag_days"]) if r["lag_days"] is not None else "?"
-        elif r["status"] == "fixed-undated":
-            l = "?"
-        else:
+        elif st == "fixed-undated":
+            l = "? (fixed, date unknown)"
+        elif st in ("open", "in progress", "affected"):
             l = "not fixed yet"
+        else:
+            l = st
         print(f"| {r['distro']} | {r['release']} | `{r['fixed']}` | {d} | {l} | {r['source']} |")
     for e in errors:
         print("error:", e, file=sys.stderr)

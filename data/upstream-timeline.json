@@ -1,0 +1,32 @@
+{
+  "source": "GitHub API on torvalds/linux and gregkh/linux, read 2026-12-03",
+  "introduced_by": {"commit": "47ee52986472", "subject": "nfsd4: adjust buflen to session channel limit", "first_release": "v3.16", "v3.16_tag_commit_date": "2014-08-03T22:25:02Z"},
+  "mainline_fix": {
+    "commit": "35ff1a7a7e3835c3e974bc5c45d335897564ceae",
+    "subject": "nfsd: preflight SEQUENCE replies before accepting a slot",
+    "author_date": "2026-08-18T00:57:14Z",
+    "committer_date": "2026-10-05T01:15:29Z",
+    "first_tag": "v7.4-rc1",
+    "v7.4-rc1_tag_commit_date": "2026-11-01T21:26:31Z"
+  },
+  "oss_security_hash": {
+    "commit": "5d5a72e965c8b6ec870f114b9fe4961b8697732e",
+    "same_subject": true,
+    "committer_date": "2026-09-14T00:36:54Z",
+    "compare_v7.4-rc1": "diverged (not an ancestor of v7.4-rc1)"
+  },
+  "stable_backports": [
+    {"release": "v7.3.2",    "commit": "ed98b0c57e5e", "tag_commit_date": "2026-11-06T17:10:54Z"},
+    {"release": "v6.18.61",  "commit": "37fc2ec21163", "tag_commit_date": "2026-11-06T17:06:15Z"},
+    {"release": "v6.12.117", "commit": "1a5a227bca6a", "tag_commit_date": "2026-11-10T18:05:09Z"},
+    {"release": "v6.6.163",  "commit": "cd303eb29cf3", "tag_commit_date": "2026-11-23T07:27:08Z"},
+    {"release": "v6.1.193",  "commit": "fa85acf074f0", "tag_commit_date": "2026-11-23T07:17:59Z"},
+    {"release": "v5.15.226", "commit": "6a26c5473bb1", "tag_commit_date": "2026-11-23T07:12:00Z"},
+    {"release": "v5.10.275", "commit": "aff12e327620", "tag_commit_date": "2026-11-23T07:06:03Z"}
+  ],
+  "cve": {"id": "CVE-2026-99362", "reserved": "2026-09-25T10:25:14Z", "published": "2026-11-19T14:22:44Z", "cna": "Linux"},
+  "debian_dsas": [
+    {"id": "DSA-6628-1", "date": "2026-11-13T21:19:21Z", "linux_version": "6.12.117-1", "names_CVE-2026-99362": false},
+    {"id": "DSA-6652-1", "date": "2026-11-22T20:02:09Z", "linux_version": "6.12.118-1", "names_CVE-2026-99362": false}
+  ]
+}

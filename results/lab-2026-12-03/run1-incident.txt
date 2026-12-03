@@ -1,0 +1,19 @@
+First lab run, 2026-12-03 (UTC). Notes on why it was discarded, from the shell history of the session.
+
+12:32:32  droplets created with tag nfs2root; firewall nfs2root-lab created first, attached by tag only
+~12:34    nfs-kernel-server installed on nfs2root-server (no host firewall yet)
+12:36:04  run-tests.sh starts (run1-discarded.log)
+12:36:07  step 2: probe.sh from outside against the public address: "tcp/2049 ... open", NFSv3/v4 NULL calls answered
+12:36:42  server rebooted by step 5c of that run
+12:37:00  run stopped; nfs-server, rpcbind stopped and an nftables drop for everything but 22 on eth0 added
+          (the first lockdown attempt at 12:37:00 got "connection refused" on 2049 from outside, not a timeout:
+           packets were reaching the droplet)
+
+Check of the cloud firewall, same session:
+- test listener on port 40123 on nfs2root-client, fetched from outside: HTTP 200 (firewall not filtering)
+- doctl compute firewall add-droplets <fw> --droplet-ids <all three>; status "succeeded"
+- same test: no connection (timeout, exit 124)
+- nfs2root-server destroyed and recreated, firewall attached by ID, same test on the new server: timeout (exit 124)
+- before reinstalling NFS: nftables drop of tcp/udp 111 and 2049 on eth0; probe from outside: "not reachable"
+
+The droplet held no data. No exploit or malformed request was ever sent by us.
