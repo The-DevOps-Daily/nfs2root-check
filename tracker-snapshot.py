@@ -231,12 +231,15 @@ def main():
             errors.append(f"{fn.__name__}: parsed no rows (page layout changed?)")
     # Coverage: the releases the post's table needs must all be present.
     have = {(r["distro"], r["release"]) for r in rows}
-    need = [("Ubuntu", v) for v in ("20.04", "22.04", "24.04", "26.04")] + \
+    need = [("Ubuntu", v) for v in ("16.04", "18.04", "20.04", "22.04", "24.04", "26.04")] + \
            [("Debian", "13 (linux)"), ("Debian", "12 (linux)"), ("Debian", "12 (linux-6.12)")] + \
            [("RHEL", v) for v in ("8", "9", "10")] + [("AlmaLinux", v) for v in ("8", "9", "10")] + \
            [("SUSE", "SLES 15 SP7"), ("SUSE", "SLES 16.0"), ("openSUSE", "Tumbleweed")] + \
            [("RHEL", v) for v in ("7 Extended Lifecycle Support", "8.4 Advanced Mission Critical Update Support",
                                   "8.6 Advanced Mission Critical Update Support",
+                                  "8.4 Extended Update Support Long-Life Add-On",
+                                  "8.6 Extended Update Support Long-Life Add-On",
+                                  "8.8 Update Services for SAP Solutions",
                                   "8.8 Telecommunications Update Service", "9.2 Update Services for SAP Solutions",
                                   "9.4 Update Services for SAP Solutions", "9.6 Extended Update Support",
                                   "9.8 Extended Update Support", "10.0 Extended Update Support",
