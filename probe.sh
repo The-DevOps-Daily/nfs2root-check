@@ -8,7 +8,8 @@
 # This tests reachability only. Whether a reachable client can also set up an NFSv4.1 session
 # depends on the server's export lists; run check.sh on the server for that.
 # Only probe hosts you own or are allowed to test.
-# Exit codes: 0 not reachable (refused or timed out), 1 reachable, 3 could not test.
+# Exit codes: 0 not reachable (refused, or no answer in 5 s), 1 reachable, 3 could not test
+# (bad input, name or routing failure on this machine, missing tools).
 set -uo pipefail
 host=${1:-}
 port=${2:-2049}
@@ -40,8 +41,6 @@ elif [ $rc = 124 ]; then
   echo "tcp/$port on $host: no answer within 5 s (filtered)"
 elif [[ $err == *"Connection refused"* ]]; then
   echo "tcp/$port on $host: connection refused (closed)"
-elif [[ $err == *"No route to host"* || $err == *"Network is unreachable"* ]]; then
-  echo "tcp/$port on $host: no route ($err)"
 else
   echo "could not test $host:$port: ${err:-exit $rc}" >&2
   exit 3

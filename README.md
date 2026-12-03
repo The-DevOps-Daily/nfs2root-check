@@ -44,8 +44,8 @@ A userspace NFS server such as NFS-Ganesha is not this bug: `check.sh` only coun
 - `data/trackers-2026-12-03.json`: the tracker snapshot behind the table in the post, with the source URL of every row.
 - `data/upstream-timeline.json`: upstream commit, tag and advisory dates.
 - `results/tracker-table-2026-12-03.md`: the snapshot as a Markdown table.
-- `results/lab-2026-12-03/run3.log`: the lab transcript quoted in the post. Every command is printed as `[host]# command` before its output. Real addresses are replaced with `SERVER_PRIV`, `SERVER_PUBLIC` and `CLIENT_PRIV`. The first line holds the hashes of the scripts that produced it.
-- `results/lab-2026-12-03/run2-superseded.log`: the same tests with the scripts before review. Same findings; superseded because it records outputs without the commands.
+- `results/lab-2026-12-03/run4.log`: the lab transcript quoted in the post. Every command is printed as `[host]# command` before its output. Real addresses are replaced with `SERVER_PRIV`, `SERVER_PUBLIC` and `CLIENT_PRIV`. The first line holds the hashes of the scripts that produced it.
+- `results/lab-2026-12-03/run2-superseded.log` and `run3.log`: the same tests with earlier versions of the scripts (run 2 records outputs without the commands). Same findings; superseded after two review rounds changed the scripts.
 - `results/lab-2026-12-03/run1-discarded.log` and `run1-incident.txt`: the first run, stopped early. Its tcp/2049 answered from the internet because the tag-based cloud firewall was not filtering the new droplets. We stopped the server, destroyed it, attached the firewall by droplet ID, verified it from outside, and added a host nftables guard before reinstalling. `lab/up.sh` and `lab/run-tests.sh` now do the same and abort if a check fails.
 - `results/check-v1-raspberry-pi-os.txt`: the version-comparison bug we fixed before the first commit.
 

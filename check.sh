@@ -117,6 +117,7 @@ running_build=
 fixed_build=
 fixed_source=
 installed_fixed=no        # yes when a fixed kernel of the same line is installed but not running
+compare_failed=no         # a vendor comparison failed: stay UNKNOWN, no upstream fallback
 
 lookup() { printf '%s\n' "$FIXED_TABLE" | awk -F'\t' -v k="$1" '$1==k {print $2"\t"$3; exit}'; }
 mm_of() { printf '%s' "$1" | sed -E 's/^[0-9]+://' | cut -d. -f1-2; }
@@ -148,7 +149,7 @@ compare_running() {
   case "$c" in
     0|1) kernel_status=fixed ;;
     -1) kernel_status=vulnerable ;;
-    *) kernel_status=unknown; kernel_detail="could not compare $running_build with $fixed_build" ;;
+    *) kernel_status=unknown; compare_failed=yes; kernel_detail="could not compare $running_build with $fixed_build" ;;
   esac
 }
 
@@ -160,6 +161,8 @@ check_deb_installed() {
   dpkg-query -W -f='${Version} ${Status}\n' 'linux-image-[0-9]*' > "$TMP/debk" 2>/dev/null || return
   while read -r v _; do
     [ -n "$v" ] || continue
+    # Only Debian archive version strings: no epoch, no local suffix.
+    [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(~deb[0-9]+u[0-9]+)?$ ]] || continue
     [ "$(mm_of "$v")" = "$want_mm" ] || continue
     case "$v" in *~deb*) [ $want_bpo = yes ] || continue ;; *) [ $want_bpo = no ] || continue ;; esac
     case "$(vercmp deb "$v" "$fixed")" in 0|1) installed_fixed=yes; return ;; esac
@@ -255,8 +258,9 @@ case "$ID" in
     ;;
 esac
 
-# Unknown distro, or a known one we could not place: compare the upstream version.
-if [ "$kernel_status" = unknown ]; then
+# Unknown distro, or a known one with a build we do not recognise: compare the upstream version.
+# Not when a vendor comparison failed: that stays UNKNOWN.
+if [ "$kernel_status" = unknown ] && [ "$compare_failed" = no ]; then
   base=$(printf '%s' "$KREL" | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)?')
   if [ -z "$base" ]; then
     kernel_detail="cannot parse kernel release $KREL"
@@ -381,14 +385,21 @@ fi
 # ---------- verdict ----------
 # serving: yes if any positive sign; no only if we positively saw it stopped.
 serving=unknown
-if [ "$nfsd_loaded" = no ]; then
-  serving=no
-elif { [ -n "$nfsd_threads" ] && [ "$nfsd_threads" != 0 ]; } || [ -n "${portlist// /}" ]; then
-  serving=yes
+userspace_2049=no
+if [ "$listen_any" = yes ] && [ $IS_ROOT = yes ] && ss -Htlnp 'sport = :2049' > "$TMP/ssp" 2>/dev/null; then
+  # Kernel nfsd sockets have no owning process; a userspace server (NFS-Ganesha) does.
+  grep -q 'users:((' "$TMP/ssp" && ! grep -qv 'users:((' "$TMP/ssp" && userspace_2049=yes
+fi
+if { [ -n "$nfsd_threads" ] && [ "$nfsd_threads" != 0 ]; } || [ -n "${portlist// /}" ]; then
+  serving=yes                                   # positive evidence wins
 elif [ "$listen_any" = yes ] && [ "$nfsd_loaded" = yes ]; then
   serving=yes
-elif [ "$nfsd_threads" = 0 ] && { [ "$ss_ok" = no ] || [ "$listen_any" = no ]; }; then
-  serving=no
+elif [ "$listen_any" = yes ] && [ "$userspace_2049" = yes ]; then
+  serving=no; note "tcp/2049 belongs to a userspace process, not the kernel nfsd"
+elif [ "$listen_any" = yes ]; then
+  serving=unknown                               # something listens on 2049 and we cannot tell what
+elif [ "$ss_ok" = yes ] && { [ "$nfsd_loaded" = no ] || [ "$nfsd_threads" = 0 ]; }; then
+  serving=no                                    # nothing on 2049, and nfsd absent or idle
 fi
 sessions=unknown
 if [ "$v41" = off ] && [ "$v42" = off ]; then sessions=off

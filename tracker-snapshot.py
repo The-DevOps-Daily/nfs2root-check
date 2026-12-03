@@ -5,6 +5,10 @@
     python3 tracker-snapshot.py --out other.json
 
 Stdlib only. Every row carries the URL it came from, so each number can be checked by hand.
+This is a partial snapshot, not an authority: it reads the advisory each tracker links in a
+simple way (for example, it does not read build numbers for SUSE releases, and it matches an
+Ubuntu notice by text), so check any new or changed row against the vendor page. It exits
+non-zero when a page fails to load, a parser finds nothing, or an expected release is missing.
 Dates are the dates the vendor states (advisory release date, DLA mail date, snapshot.debian.org
 first-seen). Lag is counted in whole days from the CVE publication (2026-11-19 UTC).
 """
@@ -94,12 +98,17 @@ def debian():
     # "<package> source <suite> <version> [DLA-NNNN-1]"
     fixed = re.findall(r"(linux(?:-6\.12)?) source (\w+) (\S+)(?: (DLA-\d+-1|DSA-\d+-1))?", t)
     snap = "https://snapshot.debian.org/mr/package/{}/{}/srcfiles?fileinfo=1"
+    # DLA mail index pages from the CVE month to the current month.
     lts_pages = {}
-    for month in ("2026/11", "2026/12"):
+    y, m = CVE_PUBLISHED.year, CVE_PUBLISHED.month
+    today = dt.date.today()
+    while (y, m) <= (today.year, today.month):
+        month = f"{y}/{m:02d}"
         try:
             lts_pages[month] = get(f"https://lists.debian.org/debian-lts-announce/{month}/threads.html")
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(f"debian: LTS index {month}: {e}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     for pkg, suite, v, adv in fixed:
         rel = {"trixie": "13", "bookworm": "12"}.get(suite)
         if not rel:
@@ -158,6 +167,8 @@ def alma():
                 raise
             row("AlmaLinux", rel, "-", None, f"ALSA-2026:{adv} not published (404)", url, status="open")
             continue
+        if f"ALSA-2026:{adv}" not in t:
+            raise RuntimeError(f"{url} did not return the advisory page (bot challenge or error page?)")
         if CVE not in t:
             row("AlmaLinux", rel, "-", None, f"ALSA-2026:{adv} does not list {CVE}", url, status="open")
             continue
@@ -218,6 +229,20 @@ def main():
             continue
         if len(rows) == before:
             errors.append(f"{fn.__name__}: parsed no rows (page layout changed?)")
+    # Coverage: the releases the post's table needs must all be present.
+    have = {(r["distro"], r["release"]) for r in rows}
+    need = [("Ubuntu", v) for v in ("20.04", "22.04", "24.04", "26.04")] + \
+           [("Debian", "13 (linux)"), ("Debian", "12 (linux)"), ("Debian", "12 (linux-6.12)")] + \
+           [("RHEL", v) for v in ("8", "9", "10")] + [("AlmaLinux", v) for v in ("8", "9", "10")] + \
+           [("SUSE", "SLES 15 SP7"), ("SUSE", "SLES 16.0")]
+    for k in need:
+        if k not in have:
+            errors.append(f"missing row: {k[0]} {k[1]}")
+    if sum(1 for r in rows if r["distro"] == "Amazon Linux") < 7:
+        errors.append("Amazon Linux: fewer than 7 kernel rows")
+    for r in rows:
+        if r["status"] == "unknown":
+            errors.append(f"unknown status: {r['distro']} {r['release']} ({r['source']})")
     snap["rows"], snap["errors"] = rows, errors
     out = out or f"data/trackers-{snap['taken_at'][:10]}.json"
     with open(out, "w") as f:

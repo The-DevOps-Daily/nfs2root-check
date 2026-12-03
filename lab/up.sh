@@ -50,7 +50,11 @@ doctl compute droplet list --tag-name $TAG --format Name,Image,Memory,VCPUs,Stat
 
 # Prove the firewall from outside: a throwaway listener on 40123 must time out from here.
 # A refused connection does not count: it means the packet got through.
+list=$(doctl compute droplet list --tag-name $TAG --format Name,PublicIPv4 --no-header)
+[ "$(printf '%s\n' "$list" | grep -c .)" = 3 ] || { echo "expected 3 droplets, got: $list"; "$HERE/down.sh"; exit 1; }
+checked=0
 while read -r name ip; do
+  [ -n "$ip" ] || { echo "$name has no public IP yet, destroying the lab"; "$HERE/down.sh"; exit 1; }
   for i in $(seq 1 30); do ssh "${SSHO[@]}" "root@$ip" true 2>/dev/null </dev/null && break; sleep 5; done
   ssh "${SSHO[@]}" "root@$ip" 'nohup timeout 60 python3 -m http.server 40123 >/dev/null 2>&1 & sleep 2; ss -Htln "sport = :40123" | grep -q 40123' </dev/null ||
     { echo "$name: could not start the test listener, destroying the lab"; "$HERE/down.sh"; exit 1; }
@@ -59,4 +63,6 @@ while read -r name ip; do
     echo "$name: test port did not time out from outside (rc=$rc), destroying the lab"; "$HERE/down.sh"; exit 1
   fi
   echo "$name: test port 40123 timed out from outside (ok)"
-done < <(doctl compute droplet list --tag-name $TAG --format Name,PublicIPv4 --no-header)
+  checked=$((checked + 1))
+done <<< "$list"
+[ $checked = 3 ] || { echo "only $checked of 3 droplets checked, destroying the lab"; "$HERE/down.sh"; exit 1; }

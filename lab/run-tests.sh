@@ -26,8 +26,8 @@ TRUSTED=192.0.2.10   # TEST-NET-1: the one "trusted" client, which does not exis
 scrub() { sed -u -e "s/$SERVER_PRIV/SERVER_PRIV/g" -e "s/$SERVER_PUB/SERVER_PUBLIC/g" -e "s/$CLIENT_PRIV/CLIENT_PRIV/g"; }
 log() { echo; echo "===== $* ($(date -u +%H:%M:%SZ))"; }
 # on HOST CMD: print the command, run it, print its exit status.
-on() { echo "[$1]# $2"; ssh_to "$1" "$2" 2>&1; echo "[exit $?]"; }
-local_run() { echo "[local]\$ $*"; "$@" 2>&1; echo "[exit $?]"; }
+on() { echo "[$1]# $2"; ssh_to "$1" "$2" 2>&1; local rc=$?; echo "[exit $rc]"; return $rc; }
+local_run() { echo "[local]\$ $*"; "$@" 2>&1; local rc=$?; echo "[exit $rc]"; return $rc; }
 
 die() {
   echo "ABORT: $*"
@@ -35,8 +35,13 @@ die() {
   exit 1
 }
 guard_ok() {
-  # Both drop rules for 111 and 2049 on the public NIC must be loaded.
-  [ "$(ssh_to server 'nft list table inet guard 2>/dev/null' | grep -c 'iifname "eth0" .* dport { 111, 2049 } drop')" = 2 ]
+  # The hooked input chain and both drop rules must be loaded, and nftables enabled at boot.
+  ssh_to server 'c=$(nft list chain inet guard input 2>/dev/null) || exit 1
+    echo "$c" | grep -q "type filter hook input priority -100" || exit 1
+    echo "$c" | grep -qF "iifname \"eth0\" tcp dport { 111, 2049 } drop" || exit 1
+    echo "$c" | grep -qF "iifname \"eth0\" udp dport { 111, 2049 } drop" || exit 1
+    [ "$(systemctl is-enabled nftables 2>/dev/null)" = enabled ] || exit 1
+    [ "$(systemctl is-active nftables 2>/dev/null)" = active ]' >/dev/null 2>&1
 }
 outside_closed() {
   # From this machine (the internet side), 2049 on the public address must not answer.
@@ -65,9 +70,11 @@ table inet guard {
   }
 }
 EOF
-systemctl enable --now nftables >/dev/null 2>&1; systemctl restart nftables; nft list table inet guard"
+nft -c -f /etc/nftables.conf && systemctl enable nftables && systemctl restart nftables && nft list table inet guard" || die "could not load the guard"
+# The NFS server may only start when the guard has loaded, also after a reboot.
+on server "mkdir -p /etc/systemd/system/nfs-server.service.d && printf '[Unit]\nRequires=nftables.service\nAfter=nftables.service\n' > /etc/systemd/system/nfs-server.service.d/10-guard.conf && systemctl daemon-reload && cat /etc/systemd/system/nfs-server.service.d/10-guard.conf" || die "could not tie nfs-server to the guard"
 guard_ok || die "guard rules not loaded"
-on server 'export DEBIAN_FRONTEND=noninteractive; apt-get -qq update >/dev/null && apt-get -qq install -y nfs-kernel-server >/dev/null 2>&1; systemctl is-active nfs-server'
+on server 'export DEBIAN_FRONTEND=noninteractive; apt-get -qq update >/dev/null && apt-get -qq install -y nfs-kernel-server >/dev/null 2>&1; systemctl is-active nfs-server' || die "nfs-server did not start"
 guard_ok || die "guard rules missing after install"
 outside_closed || die "tcp/2049 answers from outside"
 on client 'export DEBIAN_FRONTEND=noninteractive; apt-get -qq update >/dev/null && apt-get -qq install -y nfs-common >/dev/null 2>&1; echo client ready'
