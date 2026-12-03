@@ -15,6 +15,8 @@ REGION=${REGION:-ams3}
 SIZE=${SIZE:-s-1vcpu-1gb}
 TAG=nfs2root
 HERE=$(cd "$(dirname "$0")" && pwd)
+# Any failure from here on destroys whatever was created.
+trap 'echo "up.sh failed, destroying the lab"; "$HERE/down.sh"' ERR
 SSHO=(-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="${KNOWN_HOSTS:-$HOME/.ssh/known_hosts}" -o ConnectTimeout=5)
 
 doctl compute tag create $TAG >/dev/null 2>&1 || true

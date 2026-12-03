@@ -35,11 +35,18 @@ die() {
   exit 1
 }
 guard_ok() {
-  # The hooked input chain and both drop rules must be loaded, and nftables enabled at boot.
-  ssh_to server 'c=$(nft list chain inet guard input 2>/dev/null) || exit 1
-    echo "$c" | grep -q "type filter hook input priority -100" || exit 1
-    echo "$c" | grep -qF "iifname \"eth0\" tcp dport { 111, 2049 } drop" || exit 1
-    echo "$c" | grep -qF "iifname \"eth0\" udp dport { 111, 2049 } drop" || exit 1
+  # The guard chain must be exactly the hooked chain with the two drop rules, in that order
+  # (nothing that could accept first), and nftables must be enabled and active for reboots.
+  # Other tables cannot undo it: a drop in any base chain is final.
+  ssh_to server 'want="table inet guard {
+chain input {
+type filter hook input priority -100; policy accept;
+iifname \"eth0\" tcp dport { 111, 2049 } drop
+iifname \"eth0\" udp dport { 111, 2049 } drop
+}
+}"
+    got=$(nft list chain inet guard input 2>/dev/null | sed "s/^[[:space:]]*//" | grep -v "^$") || exit 1
+    [ "$got" = "$want" ] || exit 1
     [ "$(systemctl is-enabled nftables 2>/dev/null)" = enabled ] || exit 1
     [ "$(systemctl is-active nftables 2>/dev/null)" = active ]' >/dev/null 2>&1
 }

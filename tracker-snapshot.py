@@ -234,12 +234,19 @@ def main():
     need = [("Ubuntu", v) for v in ("20.04", "22.04", "24.04", "26.04")] + \
            [("Debian", "13 (linux)"), ("Debian", "12 (linux)"), ("Debian", "12 (linux-6.12)")] + \
            [("RHEL", v) for v in ("8", "9", "10")] + [("AlmaLinux", v) for v in ("8", "9", "10")] + \
-           [("SUSE", "SLES 15 SP7"), ("SUSE", "SLES 16.0")]
+           [("SUSE", "SLES 15 SP7"), ("SUSE", "SLES 16.0"), ("openSUSE", "Tumbleweed")] + \
+           [("RHEL", v) for v in ("7 Extended Lifecycle Support", "8.4 Advanced Mission Critical Update Support",
+                                  "8.6 Advanced Mission Critical Update Support",
+                                  "8.8 Telecommunications Update Service", "9.2 Update Services for SAP Solutions",
+                                  "9.4 Update Services for SAP Solutions", "9.6 Extended Update Support",
+                                  "9.8 Extended Update Support", "10.0 Extended Update Support",
+                                  "10.2 Extended Update Support")] + \
+           [("Amazon Linux", v) for v in ("2 Core kernel", "2 Kernel-5.4 Extra kernel", "2 Kernel-5.10 Extra kernel",
+                                          "2 Kernel-5.15 Extra kernel", "2023 kernel", "2023 kernel6.12",
+                                          "2023 kernel6.18")]
     for k in need:
         if k not in have:
             errors.append(f"missing row: {k[0]} {k[1]}")
-    if sum(1 for r in rows if r["distro"] == "Amazon Linux") < 7:
-        errors.append("Amazon Linux: fewer than 7 kernel rows")
     for r in rows:
         if r["status"] == "unknown":
             errors.append(f"unknown status: {r['distro']} {r['release']} ({r['source']})")
